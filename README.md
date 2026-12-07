@@ -91,6 +91,7 @@ Vosk 日本語音声認識モデル（`vosk-model-small-ja-0.22`）を用いて�
 | **撮影対象 ＞ 画面全体** | 接続中の全モニターをまとめて撮影します。選択内容は即座に `config.properties` へ保存されます。 |
 | **キーワード設定を変更** | 設定ダイアログを開き、キーワードを編集・保存します。再起動不要で即座に認識エンジンへ反映されます。 |
 | **保存先フォルダを開く** | エクスプローラーで `%USERPROFILE%\Pictures\VoiceScreenshots` を開きます。 |
+| **認識ログを開く** | `voice-screenshot.log` を開き、Vosk の認識結果やマイク・エラーのログを確認できます（トレイアイコンにマウスを合わせると最新の認識結果がツールチップにも表示されます）。 |
 | **終了** | マイク監視スレッドを停止し、トレイアイコンを削除してアプリを終了します。 |
 
 ### キーワード設定のコツ
@@ -230,7 +231,8 @@ voice-screenshot/
 │   ├── VoiceTriggerService.java # マイク録音スレッドと Vosk によるキーワード検出ループ
 │   ├── ScreenshotService.java   # Win32/DWM API によるウィンドウ座標解決・DPI 補正・PNG 保存
 │   ├── AppConfig.java           # config.properties の読み書き・設定値の保持・スレッドセーフ更新
-│   └── AppPaths.java            # 設定ファイル・モデル・スクリーンショット保存先のパス解決
+│   ├── AppLogger.java           # voice-screenshot.log への認識結果・動作ログ出力
+│   └── AppPaths.java            # 設定ファイル・ログ・モデル・スクリーンショット保存先のパス解決
 ├── build-exe.ps1                # Maven + jpackage ビルドスクリプト
 ├── pom.xml                      # Maven 設定（Java 27 / 依存ライブラリ / コピータスク）
 └── README.md

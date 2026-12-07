@@ -36,7 +36,8 @@ $JpackageArgs = @(
     "--main-class", "com.voicescreenshot.Main",
     "--dest", "target\dist",
     "--app-content", "app-resources\model",
-    "--java-options", "--enable-native-access=ALL-UNNAMED"
+    "--java-options", "--enable-native-access=ALL-UNNAMED",
+    "--java-options", "-Djna.encoding=UTF-8"
 )
 
 if ($Installer) {

@@ -9,6 +9,9 @@ import java.util.Optional;
 public final class Main {
 
     public static void main(String[] args) {
+        if (System.getProperty("jna.encoding") == null) {
+            System.setProperty("jna.encoding", "UTF-8");
+        }
         try {
             UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
         } catch (Exception ignored) {

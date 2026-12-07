@@ -31,23 +31,31 @@ public final class AppPaths {
     }
 
     public static Path getConfigFilePath() {
+        return resolveWritableDataDirectory().resolve("config.properties");
+    }
+
+    public static Path getLogFilePath() {
+        return resolveWritableDataDirectory().resolve("voice-screenshot.log");
+    }
+
+    private static Path resolveWritableDataDirectory() {
         Path appDir = getAppDirectory();
         // jpackage app-image places jars inside <root>/app; prefer <root> if writable, else appDir, else user home
         Path parentDir = appDir.getFileName() != null && appDir.getFileName().toString().equals("app")
                 && appDir.getParent() != null ? appDir.getParent() : appDir;
 
         if (isDirectoryWritable(parentDir)) {
-            return parentDir.resolve("config.properties");
+            return parentDir;
         }
         if (isDirectoryWritable(appDir)) {
-            return appDir.resolve("config.properties");
+            return appDir;
         }
         Path userDir = getUserDataDirectory();
         try {
             Files.createDirectories(userDir);
         } catch (IOException ignored) {
         }
-        return userDir.resolve("config.properties");
+        return userDir;
     }
 
     public static Path getScreenshotsDirectory() throws IOException {

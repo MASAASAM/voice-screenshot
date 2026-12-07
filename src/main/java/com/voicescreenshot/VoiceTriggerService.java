@@ -26,6 +26,7 @@ public final class VoiceTriggerService {
     private final AppConfig config;
     private final Path modelPath;
     private final Consumer<String> onKeywordTriggered;
+    private final Consumer<String> onRecognizedText;
     private final Consumer<String> onError;
 
     private final AtomicBoolean running = new AtomicBoolean(false);
@@ -36,11 +37,13 @@ public final class VoiceTriggerService {
             AppConfig config,
             Path modelPath,
             Consumer<String> onKeywordTriggered,
+            Consumer<String> onRecognizedText,
             Consumer<String> onError
     ) {
         this.config = config;
         this.modelPath = modelPath;
         this.onKeywordTriggered = onKeywordTriggered;
+        this.onRecognizedText = onRecognizedText;
         this.onError = onError;
     }
 
@@ -73,7 +76,9 @@ public final class VoiceTriggerService {
         DataLine.Info info = new DataLine.Info(TargetDataLine.class, format);
 
         if (!AudioSystem.isLineSupported(info)) {
-            onError.accept("マイク入力（16kHz / 16bit / モノラル）が利用できません。");
+            String msg = "マイク入力（16kHz / 16bit / モノラル）が利用できません。";
+            AppLogger.error(msg);
+            onError.accept(msg);
             running.set(false);
             return;
         }
@@ -85,9 +90,11 @@ public final class VoiceTriggerService {
             this.microphone = line;
             line.open(format, BUFFER_SIZE * 2);
             line.start();
+            AppLogger.info("Voice listener started. model=" + modelPath + ", line=" + line.getLineInfo());
 
             byte[] buffer = new byte[BUFFER_SIZE];
             long lastTriggerTimeMs = 0L;
+            String lastLoggedRecognized = "";
 
             while (running.get()) {
                 int bytesRead = line.read(buffer, 0, buffer.length);
@@ -103,6 +110,14 @@ public final class VoiceTriggerService {
                     continue;
                 }
 
+                if (isFinal || !recognized.equals(lastLoggedRecognized)) {
+                    lastLoggedRecognized = recognized;
+                    AppLogger.info("[" + field + "] " + recognized);
+                    if (onRecognizedText != null) {
+                        onRecognizedText.accept(recognized);
+                    }
+                }
+
                 long now = System.currentTimeMillis();
                 if (now - lastTriggerTimeMs < config.getCooldownMillis()) {
                     continue;
@@ -111,21 +126,29 @@ public final class VoiceTriggerService {
                 String matched = findMatchedKeyword(recognized, config.getKeywords());
                 if (matched != null) {
                     lastTriggerTimeMs = now;
+                    lastLoggedRecognized = "";
+                    AppLogger.info("Keyword matched: \"" + matched + "\" in \"" + recognized + "\"");
                     recognizer.reset();
                     onKeywordTriggered.accept(matched);
                 }
             }
         } catch (LineUnavailableException e) {
             if (running.get()) {
-                onError.accept("マイクのオープンに失敗しました: " + e.getMessage());
+                String msg = "マイクのオープンに失敗しました: " + e.getMessage();
+                AppLogger.error(msg);
+                onError.accept(msg);
             }
         } catch (IOException e) {
             if (running.get()) {
-                onError.accept("音声認識モデルの読み込みに失敗しました: " + e.getMessage());
+                String msg = "音声認識モデルの読み込みに失敗しました: " + e.getMessage();
+                AppLogger.error(msg);
+                onError.accept(msg);
             }
         } catch (Exception e) {
             if (running.get()) {
-                onError.accept("音声認識中にエラーが発生しました: " + e.getMessage());
+                String msg = "音声認識中にエラーが発生しました: " + e.getMessage();
+                AppLogger.error(msg);
+                onError.accept(msg);
             }
         } finally {
             running.set(false);

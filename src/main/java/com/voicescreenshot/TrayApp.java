@@ -53,10 +53,16 @@ public final class TrayApp {
         trayIcon.setImageAutoSize(true);
         tray.add(trayIcon);
 
+        AppLogger.ensureFileExists();
+        AppLogger.info("Application starting. keywords=" + config.getKeywords()
+                + ", captureMode=" + config.getCaptureMode()
+                + ", configPath=" + config.getConfigPath());
+
         voiceService = new VoiceTriggerService(
                 config,
                 modelPath,
                 this::handleKeywordTriggered,
+                this::handleRecognizedText,
                 this::handleVoiceError
         );
         voiceService.start();
@@ -88,12 +94,16 @@ public final class TrayApp {
         MenuItem openFolderItem = new MenuItem("保存先フォルダを開く");
         openFolderItem.addActionListener(e -> openScreenshotsFolder());
 
+        MenuItem openLogItem = new MenuItem("認識ログを開く");
+        openLogItem.addActionListener(e -> openLogFile());
+
         MenuItem exitItem = new MenuItem("終了");
         exitItem.addActionListener(e -> shutdown());
 
         popup.add(targetMenu);
         popup.add(editKeywordsItem);
         popup.add(openFolderItem);
+        popup.add(openLogItem);
         popup.addSeparator();
         popup.add(exitItem);
 
@@ -119,6 +129,7 @@ public final class TrayApp {
     private void handleKeywordTriggered(String matchedKeyword) {
         try {
             Path savedFile = screenshotService.capture(config.getCaptureMode());
+            AppLogger.info("Screenshot saved: " + savedFile);
             Toolkit.getDefaultToolkit().beep();
             if (trayIcon != null) {
                 trayIcon.displayMessage(
@@ -128,8 +139,25 @@ public final class TrayApp {
                 );
             }
         } catch (Exception ex) {
+            AppLogger.error("Screenshot capture failed: " + ex.getMessage());
             showError("スクリーンショットの撮影に失敗しました: " + ex.getMessage());
         }
+    }
+
+    private void handleRecognizedText(String recognizedText) {
+        if (trayIcon == null || recognizedText == null || recognizedText.isBlank()) {
+            return;
+        }
+        String preview = recognizedText.replaceAll("\\s+", " ").trim();
+        if (preview.length() > 40) {
+            preview = preview.substring(0, 40) + "...";
+        }
+        String tooltip = "VoiceScreenshot - 待機中\n最新認識: " + preview;
+        SwingUtilities.invokeLater(() -> {
+            if (trayIcon != null) {
+                trayIcon.setToolTip(tooltip);
+            }
+        });
     }
 
     private void handleVoiceError(String message) {
@@ -206,7 +234,22 @@ public final class TrayApp {
         }
     }
 
+    private void openLogFile() {
+        try {
+            AppLogger.ensureFileExists();
+            Path logFile = AppLogger.getLogFile();
+            if (Desktop.isDesktopSupported()) {
+                Desktop.getDesktop().open(logFile.toFile());
+            } else {
+                showError("ログファイルを開けませんでした: " + logFile);
+            }
+        } catch (IOException ex) {
+            showError("ログファイルの表示に失敗しました: " + ex.getMessage());
+        }
+    }
+
     private void shutdown() {
+        AppLogger.info("Application shutting down.");
         if (voiceService != null) {
             voiceService.stop();
         }
@@ -217,6 +260,7 @@ public final class TrayApp {
     }
 
     private void showError(String message) {
+        AppLogger.error(message);
         if (trayIcon != null) {
             trayIcon.displayMessage("VoiceScreenshot エラー", message, TrayIcon.MessageType.ERROR);
         }
