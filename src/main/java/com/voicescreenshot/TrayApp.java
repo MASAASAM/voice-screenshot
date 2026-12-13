@@ -77,6 +77,14 @@ public final class TrayApp {
     private PopupMenu buildPopupMenu() {
         PopupMenu popup = new PopupMenu();
 
+        MenuItem captureActiveItem = new MenuItem("アクティブウインドウを撮影");
+        captureActiveItem.addActionListener(e ->
+                captureFromMenu(AppConfig.CaptureMode.ACTIVE_WINDOW, "手動: アクティブウインドウ"));
+
+        MenuItem captureFullItem = new MenuItem("画面全体を撮影");
+        captureFullItem.addActionListener(e ->
+                captureFromMenu(AppConfig.CaptureMode.FULL_SCREEN, "手動: 画面全体"));
+
         Menu targetMenu = new Menu("撮影対象");
         activeWindowItem = new CheckboxMenuItem("アクティブウィンドウ");
         fullScreenItem = new CheckboxMenuItem("画面全体");
@@ -100,6 +108,9 @@ public final class TrayApp {
         MenuItem exitItem = new MenuItem("終了");
         exitItem.addActionListener(e -> shutdown());
 
+        popup.add(captureActiveItem);
+        popup.add(captureFullItem);
+        popup.addSeparator();
         popup.add(targetMenu);
         popup.add(editKeywordsItem);
         popup.add(openFolderItem);
@@ -127,14 +138,30 @@ public final class TrayApp {
     }
 
     private void handleKeywordTriggered(String matchedKeyword) {
+        captureAndNotify(config.getCaptureMode(), matchedKeyword);
+    }
+
+    private void captureFromMenu(AppConfig.CaptureMode mode, String sourceLabel) {
+        Thread.ofPlatform().daemon(true).name("manual-capture").start(() -> {
+            try {
+                // Allow the tray popup menu to close before capturing
+                Thread.sleep(200);
+            } catch (InterruptedException ignored) {
+                Thread.currentThread().interrupt();
+            }
+            captureAndNotify(mode, sourceLabel);
+        });
+    }
+
+    private void captureAndNotify(AppConfig.CaptureMode mode, String sourceLabel) {
         try {
-            Path savedFile = screenshotService.capture(config.getCaptureMode());
-            AppLogger.info("Screenshot saved: " + savedFile);
+            Path savedFile = screenshotService.capture(mode);
+            AppLogger.info("Screenshot saved (" + sourceLabel + "): " + savedFile);
             Toolkit.getDefaultToolkit().beep();
             if (trayIcon != null) {
                 trayIcon.displayMessage(
                         "VoiceScreenshot",
-                        "撮影しました（「" + matchedKeyword + "」）: " + savedFile.getFileName(),
+                        "撮影しました（「" + sourceLabel + "」）: " + savedFile.getFileName(),
                         TrayIcon.MessageType.INFO
                 );
             }
